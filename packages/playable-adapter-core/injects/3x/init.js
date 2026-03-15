@@ -380,6 +380,7 @@ window.__adapter_init = function () {
       '.pvr': loadArrayBuffer,
       '.pkm': loadArrayBuffer,
       '.astc': loadArrayBuffer,
+      '.wasm': loadArrayBuffer,
       '.binary': loadArrayBuffer,
       '.bin': loadArrayBuffer,
       '.dbbin': loadArrayBuffer,

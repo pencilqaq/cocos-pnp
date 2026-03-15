@@ -1,12 +1,33 @@
 ; (function () {
-  function base64toArrayBuffer(base64) {
-    var bstr = window.atob(base64.substring(base64.indexOf(',') + 1));
-    let index = bstr.length;
-    let u8arr = new Uint8Array(index);
-    while (index--) {
-      u8arr[index] = bstr.charCodeAt(index);
+  const ESCAPE_TABLE = [0, 10, 13, 34, 38, 92];
+  function b2sToArrayBuffer(str) {
+    let n = 0;
+    let t = 0;
+    let e = 0;
+    const out = new Uint8Array(Math.ceil(1.75 * str.length) + 8);
+
+    function push7(v) {
+      n |= (v <<= 1) >>> t;
+      t += 7;
+      if (t >= 8) {
+        out[e++] = n;
+        t -= 8;
+        n = (v << (7 - t)) & 255;
+      }
     }
-    return u8arr.buffer;
+
+    for (let i = 0; i < str.length; i++) {
+      const code = str.charCodeAt(i);
+      if (code > 127) {
+        const idx = (code >>> 8) & 7;
+        if (idx !== 7) push7(ESCAPE_TABLE[idx]);
+        push7(code & 127);
+      } else {
+        push7(code);
+      }
+    }
+
+    return out.slice(0, e).buffer;
   }
   function __adapter_eval(txt) {
     txt && eval.call(window, txt);
@@ -14,7 +35,7 @@
   function __adapter_unzip() {
     console.time("load resource");
     try {
-      const zipData = base64toArrayBuffer(window.__adapter_zip__);
+      const zipData = b2sToArrayBuffer(window.__adapter_zip__);
       const decompressed = pako.inflate(zipData, { to: 'string' });
       window.__adapter_resource__ = JSON.parse(decompressed);
       __adapter_exec_js();

@@ -306,6 +306,7 @@ window.__adapter_init = function () {
     '.skel': loadArrayBuffer,
     '.pvr': loadArrayBuffer,
     '.pkm': loadArrayBuffer,
+    '.wasm': loadArrayBuffer,
     // Font
     '.ttf': loadFont,
     '.font': loadFont,

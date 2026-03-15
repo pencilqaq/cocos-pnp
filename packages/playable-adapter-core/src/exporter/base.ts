@@ -1,13 +1,21 @@
-import { join } from "path"
-import { CheerioAPI, load } from "cheerio";
-import { mkdirSync } from "fs"
-import { MAX_ZIP_SIZE, REPLACE_SYMBOL } from "@/constants";
-import { injectFromRCJson } from "@/helpers/dom";
-import { TBuilderOptions, TResourceData, TZipFromSingleFileOptions } from "@/typings";
+import { MAX_ZIP_SIZE, REPLACE_SYMBOL } from "@/constants"
 import { getGlobalProjectBuildPath } from '@/global'
-import { writeToPath, readToPath, getOriginPkgPath, copyDirToPath, replaceGlobalSymbol, rmSync } from "@/utils"
+import { injectFromRCJson } from "@/helpers/dom"
+import { jszipCode } from "@/helpers/injects"
+import { TBuilderOptions, TResourceData, TZipFromSingleFileOptions } from "@/typings"
+import {
+  copyDirToPath,
+  encodeBufferToB2S,
+  getOriginPkgPath,
+  readToPath,
+  replaceGlobalSymbol,
+  rmSync,
+  writeToPath
+} from "@/utils"
+import { CheerioAPI, load } from "cheerio"
+import { mkdirSync } from "fs"
 import { deflate } from 'pako'
-import { jszipCode } from "@/helpers/injects";
+import { join } from "path"
 
 const FILE_MAX_SIZE = MAX_ZIP_SIZE * .8
 
@@ -30,12 +38,13 @@ const compressScripts = ($: CheerioAPI, payload: { resMapper: TBuilderOptions['r
 
   // Add compressed files.
   const zip = deflate(JSON.stringify(resMapper))
-  let strBase64 = Buffer.from(zip).toString('base64');
+  let zipPayload = encodeBufferToB2S(zip);
 
   let splitSize = Number((FILE_MAX_SIZE).toFixed(0))
-  let splitCount = Math.ceil(strBase64.length / splitSize)
+  let splitCount = Math.ceil(zipPayload.length / splitSize)
   for (let index = 0; index < splitCount; index++) {
-    const str = strBase64.slice(index * splitSize, (index + 1) * splitSize);
+    const str = zipPayload.slice(index * splitSize, (index + 1) * splitSize);
+    // const escaped = serializeInlineScriptString(str)
     if (index === 0) {
       $(`script[data-id="adapter-zip-0"]`).html(`window.__adapter_zip__="${str}";`)
     } else {

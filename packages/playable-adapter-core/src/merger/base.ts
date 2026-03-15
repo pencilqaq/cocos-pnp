@@ -1,6 +1,7 @@
-import { join } from "path"
-import { CheerioAPI, load } from "cheerio"
+import { TRANSPARENT_GIF } from '@/constants'
+import { jszipCode } from '@/helpers/injects'
 import {
+  encodeBufferToB2S,
   getAdapterRCJson,
   getBase64FromFile,
   getFileSize,
@@ -8,12 +9,10 @@ import {
   getResourceMapper,
   readToPath,
   writeToPath
-} from "@/utils"
-import {
-  jszipCode
-} from '@/helpers/injects'
+} from '@/utils'
+import { CheerioAPI, load } from 'cheerio'
 import { deflate } from 'pako'
-import { TRANSPARENT_GIF } from "@/constants"
+import { join } from 'path'
 
 type TOptions = {
   singleFilePath: string
@@ -29,15 +28,17 @@ const paddingStyleTags = ($: CheerioAPI) => {
   const originPkgPath = getOriginPkgPath()
 
   // Convert external CSS files into inline tags
-  $('link[type="text/css"]').toArray().forEach((item) => {
-    const href = $(item).attr('href')
-    if (!href) {
-      return
-    }
-    const cssStr = readToPath(join(originPkgPath, href), 'utf-8')
-    // Add some tags
-    $(`<style>${cssStr}</style>`).appendTo('head')
-  })
+  $('link[type="text/css"]')
+    .toArray()
+    .forEach((item) => {
+      const href = $(item).attr('href')
+      if (!href) {
+        return
+      }
+      const cssStr = readToPath(join(originPkgPath, href), 'utf-8')
+      // Add some tags
+      $(`<style>${cssStr}</style>`).appendTo('head')
+    })
   // Hide progress bar, set the opacity to 0, and set the visibility to hidden
   if (!enableSplash) {
     $(`<style>#splash .progress-bar{opacity:0;visibility:hidden}</style>`).appendTo('head')
@@ -46,23 +47,27 @@ const paddingStyleTags = ($: CheerioAPI) => {
   $('link[type="text/css"]').remove()
 
   // Support for splash screen
-  $('head').find('style').each((_index, elem) => {
-    // Match css url
-    const cssUrlReg = /url\("?'?.*"?'?\)/g
-    let styleTagStr = $(elem).html() || ''
+  $('head')
+    .find('style')
+    .each((_index, elem) => {
+      // Match css url
+      const cssUrlReg = /url\("?'?.*"?'?\)/g
+      let styleTagStr = $(elem).html() || ''
 
-    const matchStrList = styleTagStr.match(cssUrlReg)
-    if (!matchStrList) return
+      const matchStrList = styleTagStr.match(cssUrlReg)
+      if (!matchStrList) return
 
-    matchStrList.forEach((str) => {
-      // Match url
-      const strReg = /"|'|url|\(|\)/g
-      const imgUrl = str.replace(strReg, '')
-      const imgBase64 = enableSplash ? getBase64FromFile(join(originPkgPath, imgUrl)) : TRANSPARENT_GIF
-      styleTagStr = styleTagStr.replace(cssUrlReg, `url(${imgBase64})`)
+      matchStrList.forEach((str) => {
+        // Match url
+        const strReg = /"|'|url|\(|\)/g
+        const imgUrl = str.replace(strReg, '')
+        const imgBase64 = enableSplash
+          ? getBase64FromFile(join(originPkgPath, imgUrl))
+          : TRANSPARENT_GIF
+        styleTagStr = styleTagStr.replace(cssUrlReg, `url(${imgBase64})`)
+      })
+      $(elem).html(styleTagStr).html()
     })
-    $(elem).html(styleTagStr).html()
-  })
 }
 
 const paddingScriptTags = ($: CheerioAPI) => {
@@ -70,15 +75,17 @@ const paddingScriptTags = ($: CheerioAPI) => {
   const originPkgPath = getOriginPkgPath()
 
   let scriptTags = ''
-  $('script[type="systemjs-importmap"]').toArray().forEach((item) => {
-    const href = $(item).attr('src')
-    if (!href) {
-      return
-    }
-    let scriptStr = readToPath(join(originPkgPath, href), 'utf-8')
-    // Add some tags
-    scriptTags += `<script type="systemjs-importmap">${scriptStr}</script>`
-  })
+  $('script[type="systemjs-importmap"]')
+    .toArray()
+    .forEach((item) => {
+      const href = $(item).attr('src')
+      if (!href) {
+        return
+      }
+      let scriptStr = readToPath(join(originPkgPath, href), 'utf-8')
+      // Add some tags
+      scriptTags += `<script type="systemjs-importmap">${scriptStr}</script>`
+    })
 
   // Clear script tags in HTML
   $('head link').remove()
@@ -86,24 +93,26 @@ const paddingScriptTags = ($: CheerioAPI) => {
   $(scriptTags).appendTo('body')
 }
 
-const getJsListFromSettingsJson = (data: string): { jsList: string[], settingsData: { [key: string]: any } } => {
+const getJsListFromSettingsJson = (
+  data: string,
+): { jsList: string[]; settingsData: { [key: string]: any } } => {
   let jsonData = JSON.parse(data)
   jsonData.plugins = {
     jsList: [],
-    ...jsonData.plugins
+    ...jsonData.plugins,
   }
   const jsList = [...jsonData.plugins.jsList]
   jsonData.plugins.jsList = []
   return {
     jsList,
-    settingsData: jsonData
+    settingsData: jsonData,
   }
 }
 
-const getJsListFromSettingsJs = (data: string): { jsList: string[], settingsData: string } => {
+const getJsListFromSettingsJs = (data: string): { jsList: string[]; settingsData: string } => {
   const originData = {
     jsList: [],
-    settingsData: data
+    settingsData: data,
   }
 
   // check jsList
@@ -122,13 +131,13 @@ const getJsListFromSettingsJs = (data: string): { jsList: string[], settingsData
   const jsListStr = jsListStrRegExp[0]
   return {
     jsList: JSON.parse(jsListStr),
-    settingsData: data.replace(jsListStr, '[]')
+    settingsData: data.replace(jsListStr, '[]'),
   }
 }
 
 const paddingAllResToMapped = async (options: {
-  injectsCode: TOptions['injectsCode'],
-  $: CheerioAPI,
+  injectsCode: TOptions['injectsCode']
+  $: CheerioAPI
 }) => {
   const { isZip = true, enableSplash = true } = getAdapterRCJson() || {}
 
@@ -141,7 +150,8 @@ const paddingAllResToMapped = async (options: {
     dirPath: originPkgPath,
     rmHttp: true,
     mountCbFn: (objKey, data) => {
-      if (objKey.indexOf('src/settings.json') !== -1) { // get jsList in settings.json
+      if (objKey.indexOf('src/settings.json') !== -1) {
+        // get jsList in settings.json
         const { jsList, settingsData } = getJsListFromSettingsJson(data)
         pluginJsList = jsList
         // Remove the splash screen in version 3.x.x.
@@ -150,14 +160,15 @@ const paddingAllResToMapped = async (options: {
         }
 
         return JSON.stringify(settingsData)
-      } else if (objKey.indexOf('src/settings.js') !== -1) { // get jsList in settings.js
+      } else if (objKey.indexOf('src/settings.js') !== -1) {
+        // get jsList in settings.js
         const { jsList, settingsData } = getJsListFromSettingsJs(data)
         pluginJsList = jsList
         return settingsData
       }
 
       return data
-    }
+    },
   })
 
   let resStr = JSON.stringify(resMapper)
@@ -165,15 +176,18 @@ const paddingAllResToMapped = async (options: {
 
   if (isZip) {
     const zip = deflate(resStr)
-    // Uint8Array to base64
-    const zipStr = Buffer.from(zip).toString('base64')
+    // Uint8Array to b2s string
+    const zipStr = encodeBufferToB2S(zip)
     console.log('【Origin Pkg Size】', resStr.length, '【Compressed Pkg Size】', zipStr.length)
     if (zipStr.length < resStr.length) {
       compDiff = resStr.length - zipStr.length
       console.log('【Compressed】', compDiff)
       resStr = zipStr
     } else {
-      console.log('【Compressed】', 'Compression is not recommended, the compressed file is too large')
+      console.log(
+        '【Compressed】',
+        'Compression is not recommended, the compressed file is too large',
+      )
     }
   }
 
@@ -182,28 +196,37 @@ const paddingAllResToMapped = async (options: {
     $(`<script data-id="jszip">${jszipCode}</script>`).appendTo('body')
 
     // Inject compressed files
-    $(`<script data-id="adapter-zip-0">window.__adapter_zip__="${resStr}";</script>`).appendTo('body')
+    // const zipPayload = serializeInlineScriptString(resStr)
+    // const a = serializeInlineScriptString(resStr)
+    // const b = resStr
+    console.log('AAA【Compressed Pkg Size】', resStr.slice(0, 100))
+    // console.log('BBB【Compressed Pkg Size】', zipPayload.slice(0, 10))
+
+    $(`<script data-id="adapter-zip-0">window.__adapter_zip__="${resStr}";</script>`).appendTo(
+      'body',
+    )
   } else {
     // Inject uncompressed files
-    $(`<script data-id="adapter-resource-0">window.__adapter_resource__=${resStr}</script>`).appendTo('body')
+    $(
+      `<script data-id="adapter-resource-0">window.__adapter_resource__="${resStr}";</script>`,
+    ).appendTo('body')
   }
 
   // Inject related code
-  $(`<script data-id="adapter-plugins">window.__adapter_plugins__=${JSON.stringify(pluginJsList)}</script>`).appendTo('body')
+  $(
+    `<script data-id="adapter-plugins">window.__adapter_plugins__=${JSON.stringify(pluginJsList)}</script>`,
+  ).appendTo('body')
   $(`<script data-id="adapter-init">${injectsCode.init}</script>`).appendTo('body')
   $(`<script data-id="adapter-main">${injectsCode.main}</script>`).appendTo('body')
 
   return {
     resMapper,
-    compDiff
+    compDiff,
   }
 }
 
 export const genSingleFile = async (options: TOptions) => {
-  const {
-    singleFilePath,
-    injectsCode
-  } = options
+  const { singleFilePath, injectsCode } = options
   // Original package path
   const originPkgPath = getOriginPkgPath()
 
@@ -222,15 +245,17 @@ export const genSingleFile = async (options: TOptions) => {
   // Embed resources into HTML
   const { resMapper, compDiff } = await paddingAllResToMapped({
     injectsCode,
-    $
+    $,
   })
 
   writeToPath(singleFilePath, $.html())
 
-  console.info(`【Single file template successfully generated】 File size: ${getFileSize(singleFilePath) / 1024}kb`)
+  console.info(
+    `【Single file template successfully generated】 File size: ${getFileSize(singleFilePath) / 1024}kb`,
+  )
 
   return {
     resMapper,
-    compDiff
+    compDiff,
   }
 }
